@@ -30,6 +30,7 @@ struct acpm_clk_variant {
 
 struct acpm_clk_driver_data {
 	const struct acpm_clk_variant *clks;
+	const struct clk_ops *clk_ops;
 	unsigned int nr_clks;
 	unsigned int mbox_chan_id;
 	/* For SoCs where ACPM firmware doesn't implement get_rate call */
@@ -125,7 +126,7 @@ static int acpm_clk_register(struct device *dev, struct acpm_clk *aclk,
 	struct clk_parent_data pdata = {};
 
 	init.name = name;
-	init.ops = &acpm_clk_ops;
+	init.ops = drv_data->clk_ops ?: &acpm_clk_ops;
 	aclk->hw.init = &init;
 
 	/* If get_rate is set, the SoC relies on parent topology */
