@@ -20,6 +20,7 @@ struct acpm_clk {
 	u32 id;
 	struct clk_hw hw;
 	unsigned int mbox_chan_id;
+	unsigned long rate;
 	struct acpm_handle *handle;
 	const struct acpm_clk_driver_data *drv_data;
 };
@@ -56,6 +57,24 @@ static const struct acpm_clk_variant exynos850_acpm_clks[] = {
 	ACPM_CLK("cp"),
 };
 
+static const struct acpm_clk_variant exynos9820_acpm_clks[] = {
+	ACPM_CLK("mif"),
+	ACPM_CLK("int"),
+	ACPM_CLK("cpucl0"),
+	ACPM_CLK("cpucl1"),
+	ACPM_CLK("cpucl2"),
+	ACPM_CLK("npu"),
+	ACPM_CLK("disp"),
+	ACPM_CLK("score"),
+	ACPM_CLK("aud"),
+	ACPM_CLK("cp"),		/* Voltage selector, required for indexing */
+	ACPM_CLK("g3d"),
+	ACPM_CLK("intcam"),
+	ACPM_CLK("cam"),
+	ACPM_CLK("iva"),
+	ACPM_CLK("mfc"),
+};
+
 static const struct acpm_clk_variant gs101_acpm_clks[] = {
 	ACPM_CLK("mif"),
 	ACPM_CLK("int"),
@@ -79,11 +98,53 @@ static unsigned long bypass_acpm_exynos850_get_rate(struct clk_hw *hw,
 	return parent_rate;
 }
 
+static unsigned long exynos9820_clk_recalc_rate(struct clk_hw *hw,
+						unsigned long parent_rate)
+{
+	struct acpm_clk *clk = to_acpm_clk(hw);
+
+	return clk->rate;
+}
+
+static int exynos9820_clk_determine_rate(struct clk_hw *hw,
+					 struct clk_rate_request *req)
+{
+	return 0;
+}
+
+static int exynos9820_clk_set_rate(struct clk_hw *hw, unsigned long rate,
+				   unsigned long parent_rate)
+{
+	int ret;
+	struct acpm_clk *clk = to_acpm_clk(hw);
+
+	ret = clk->handle->ops->dvfs.set_rate(clk->handle, clk->mbox_chan_id,
+					      clk->id, rate);
+	if (!ret) {
+		clk->rate = rate;
+	}
+
+	return ret;
+}
+
 static const struct acpm_clk_driver_data acpm_clk_exynos850 = {
 	.clks = exynos850_acpm_clks,
 	.nr_clks = ARRAY_SIZE(exynos850_acpm_clks),
 	.mbox_chan_id = 0,
 	.get_rate = bypass_acpm_exynos850_get_rate,
+};
+
+static const struct clk_ops exynos9820_clk_ops = {
+	.recalc_rate = exynos9820_clk_recalc_rate,
+	.determine_rate = exynos9820_clk_determine_rate,
+	.set_rate = exynos9820_clk_set_rate,
+};
+
+static const struct acpm_clk_driver_data acpm_clk_exynos9820 = {
+	.clks = exynos9820_acpm_clks,
+	.clk_ops = &exynos9820_clk_ops,
+	.nr_clks = ARRAY_SIZE(exynos9820_acpm_clks),
+	.mbox_chan_id = 0,
 };
 
 static const struct acpm_clk_driver_data acpm_clk_gs101 = {
@@ -203,6 +264,7 @@ static int acpm_clk_probe(struct platform_device *pdev)
 
 static const struct platform_device_id acpm_clk_id[] = {
 	{ .name = "exynos850-acpm-clk", (kernel_ulong_t)&acpm_clk_exynos850 },
+	{ .name = "exynos9820-acpm-clk", (kernel_ulong_t)&acpm_clk_exynos9820 },
 	{ .name = "gs101-acpm-clk", (kernel_ulong_t)&acpm_clk_gs101 },
 	{ }
 };
